@@ -65,6 +65,10 @@ export interface TranslationBundle {
   participantCol: string;
   emotionCol: string;
   exportSessionsCsv: string;
+  exportSciReport: string;
+  litInterpretationTitle: string;
+  abLiteratureTitle: string;
+  qaRecommendationsTitle: string;
   noSessionsYet: string;
   presetLabel: string;
   presets: Record<SimulatorPreset, string>;
@@ -358,6 +362,10 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
     participantCol: 'Participant',
     emotionCol: 'Dominant Emotion',
     exportSessionsCsv: 'Export Sessions CSV',
+    exportSciReport: 'Scientific Report (.md)',
+    litInterpretationTitle: 'Literature-Backed Session Interpretation',
+    abLiteratureTitle: 'A/B Evidence Summary (Peer-Reviewed Literature)',
+    qaRecommendationsTitle: 'ISO/IEC 25010 QA Recommendations',
     noSessionsYet: 'No recorded sessions yet. Click "Start Test Session" in the top bar to record and group a test.',
     presetLabel: 'Preset:',
     presets: {
@@ -795,6 +803,10 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
     participantCol: 'Participante',
     emotionCol: 'Emoción Dominante',
     exportSessionsCsv: 'Exportar Sesiones CSV',
+    exportSciReport: 'Reporte Científico (.md)',
+    litInterpretationTitle: 'Interpretación Científica Basada en la Literatura',
+    abLiteratureTitle: 'Resumen Comparativo A/B (Evidencia Científica)',
+    qaRecommendationsTitle: 'Recomendaciones de Calidad de Software (ISO/IEC 25010)',
     noSessionsYet: 'Aún no hay sesiones grabadas. Pulsa "Iniciar Sesión" en la barra superior para grabar y agrupar una prueba.',
     presetLabel: 'Escenario:',
     presets: {
@@ -1232,6 +1244,10 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
     participantCol: 'Teilnehmend',
     emotionCol: 'Dominante Emotion',
     exportSessionsCsv: 'Sitzungen als CSV',
+    exportSciReport: 'Wissenschaftsbericht (.md)',
+    litInterpretationTitle: 'Literaturbasierte Sitzungsinterpretation',
+    abLiteratureTitle: 'A/B-Evidenzübersicht (Peer-Review-Literatur)',
+    qaRecommendationsTitle: 'ISO/IEC 25010 QA-Empfehlungen',
     noSessionsYet: 'Noch keine Sitzungen erfasst. Klicke oben auf "Testsitzung starten", um eine Prüfung aufzuzeichnen.',
     presetLabel: 'Profil:',
     presets: {

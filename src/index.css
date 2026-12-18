@@ -422,6 +422,92 @@ select {
   border-color: var(--cyan);
 }
 
+.lit-callout {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(34, 211, 238, 0.08);
+  border: 1px solid rgba(34, 211, 238, 0.28);
+}
+
+.lit-callout-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.82rem;
+  margin-bottom: 5px;
+}
+
+.lit-callout p {
+  font-size: 0.8rem;
+  color: var(--text-body);
+}
+
+.clickable-row {
+  cursor: pointer;
+}
+
+.clickable-row:hover {
+  background: rgba(34, 211, 238, 0.06);
+}
+
+.selected-session-row {
+  background: rgba(34, 211, 238, 0.12);
+}
+
+.findings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.finding-card {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 12px;
+}
+
+.finding-text {
+  font-size: 0.8rem;
+  color: var(--text-body);
+  margin-bottom: 6px;
+}
+
+.finding-citation {
+  font-size: 0.71rem;
+  font-style: italic;
+  color: var(--cyan);
+}
+
+.qa-recs-box {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 14px;
+}
+
+.qa-recs-box h4 {
+  font-size: 0.84rem;
+  margin-bottom: 8px;
+}
+
+.qa-recs-box ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qa-recs-box li {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 0.8rem;
+  color: var(--text-body);
+}
+
 .baseline-btn {
   display: inline-flex;
   align-items: center;

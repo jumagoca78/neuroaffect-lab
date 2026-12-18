@@ -21,6 +21,8 @@ import {
   validatePasswordStrength,
   verifyPasswordPbkdf2,
 } from '../security/securityUtils';
+import { interpretRecordedSession } from '../engines/reportInterpreter';
+import { LanguageCode } from '../i18n/translations';
 
 const STORAGE_KEY = 'neuroaffect_lab_workspace_v2';
 
@@ -658,7 +660,10 @@ export function aggregateRecordedSession(
   };
 }
 
-export function exportSessionsToCsv(sessions: RecordedTestSession[]): string {
+export function exportSessionsToCsv(
+  sessions: RecordedTestSession[],
+  lang: LanguageCode = 'es'
+): string {
   const headers = [
     'Session ID',
     'Group / Condition',
@@ -682,11 +687,14 @@ export function exportSessionsToCsv(sessions: RecordedTestSession[]): string {
     'Avg Backspace %',
     'p95 Latency (ms)',
     'Model',
+    'Risk Level',
+    'Literature Interpretation',
     'Notes',
   ];
 
-  const rows = sessions.map((s) =>
-    [
+  const rows = sessions.map((s) => {
+    const interp = interpretRecordedSession(s, lang);
+    return [
       s.id,
       s.groupName,
       s.testName,
@@ -709,11 +717,13 @@ export function exportSessionsToCsv(sessions: RecordedTestSession[]): string {
       s.avgBackspacePct,
       s.p95LatencyMs,
       s.modelUsed,
+      interp.riskLevel.toUpperCase(),
+      interp.summary,
       s.notes,
     ]
       .map(escapeCsvCellSafe)
-      .join(',')
-  );
+      .join(',');
+  });
 
   return [headers.map(escapeCsvCellSafe).join(','), ...rows].join('\n');
 }

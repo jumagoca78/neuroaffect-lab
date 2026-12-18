@@ -62,6 +62,7 @@ import {
   saveWorkspaceStore,
   WorkspaceStoreData,
 } from './storage/accountStore';
+import { interpretRecordedSession } from './engines/reportInterpreter';
 import { CircumplexPlot } from './components/CircumplexPlot';
 import { TimelineChart } from './components/TimelineChart';
 import { VisionCard } from './components/VisionCard';
@@ -709,14 +710,45 @@ export default function App() {
   };
 
   const handleExportTelemetry = () => {
+    const liveSnapshotAsSession: RecordedTestSession = {
+      id: `live-${Date.now()}`,
+      ownerId: currentUser.id,
+      ownerName: currentUser.name,
+      testName: activeSession?.meta.testName ?? 'Live Telemetry Snapshot',
+      groupName: activeSession?.meta.groupName ?? 'Live Session',
+      participantCode: activeSession?.meta.participantCode ?? 'P-LIVE',
+      linkedCardId: activeSession?.meta.linkedCardId ?? null,
+      notes: activeSession?.meta.notes ?? '',
+      startedAt: Date.now() - timeline.length * 150,
+      endedAt: Date.now(),
+      durationSec: Math.max(1, Math.round((timeline.length * 150) / 1000)),
+      sampleCount: Math.max(1, timeline.length),
+      dominantEmotion: fusedState.primaryEmotion,
+      avgStress: fusedState.stressIndex,
+      peakStress: Math.max(fusedState.stressIndex, ...timeline.map((pt) => pt.stressIndex)),
+      avgCognitiveLoad: fusedState.cognitiveLoad,
+      avgIncongruence: fusedState.crossModalIncongruence,
+      avgValence: fusedState.valence,
+      avgArousal: fusedState.arousal,
+      avgHrBpm: microMetrics.rppg.heartRateBpm,
+      avgHrvMs: microMetrics.rppg.hrvRmssdMs,
+      avgPerclosPct: gazeMetrics.perclosPct,
+      avgScrollThrash: mouseMetrics.scrollThrashPerMin,
+      avgBackspacePct: Math.round(keyboardMetrics.backspaceRate * 100),
+      p95LatencyMs: latencyStats.p95Ms,
+      modelUsed: fusedState.modelUsed,
+    };
+
     const payload = {
       exportedAt: new Date().toISOString(),
+      language: lang,
       user: { name: currentUser.name, email: currentUser.email, role: currentUser.role, cohort: currentUser.cohort },
       sensingMode,
       modelUsed: fusedState.modelUsed,
       latencyStats,
       baselineProfile: activeBaseline,
       latestFusedState: fusedState,
+      literatureInterpretation: interpretRecordedSession(liveSnapshotAsSession, lang),
       modalities: {
         microExpression: {
           ...microMetrics,

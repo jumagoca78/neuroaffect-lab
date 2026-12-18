@@ -1,7 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { BarChart3, Download, Play, Trash2 } from 'lucide-react';
+import { BarChart3, BookOpenCheck, CheckCircle2, Download, FileText, Play, Trash2 } from 'lucide-react';
 import { EMOTION_COLORS, RecordedTestSession } from '../types/biosignals';
 import { exportSessionsToCsv } from '../storage/accountStore';
+import {
+  buildSessionMarkdownReport,
+  interpretGroupComparison,
+  interpretRecordedSession,
+} from '../engines/reportInterpreter';
 import { useI18n } from '../i18n/LanguageContext';
 
 interface SessionsGroupPanelProps {
@@ -28,8 +33,9 @@ export const SessionsGroupPanel: React.FC<SessionsGroupPanelProps> = ({
   onDeleteSession,
   onRequestNewSession,
 }) => {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [groupFilter, setGroupFilter] = useState<string>('ALL');
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
 
   const groupSummaries = useMemo<GroupSummary[]>(() => {
     const map = new Map<string, RecordedTestSession[]>();
@@ -63,13 +69,37 @@ export const SessionsGroupPanel: React.FC<SessionsGroupPanelProps> = ({
   const visibleSessions =
     groupFilter === 'ALL' ? sessions : sessions.filter((s) => s.groupName === groupFilter);
 
+  const activeSession =
+    visibleSessions.find((s) => s.id === selectedSessionId) ?? visibleSessions[0] ?? null;
+
+  const activeInterpretation = useMemo(
+    () => (activeSession ? interpretRecordedSession(activeSession, lang) : null),
+    [activeSession, lang]
+  );
+
+  const abComparisonNarrative = useMemo(
+    () => interpretGroupComparison(sessions, lang),
+    [sessions, lang]
+  );
+
   const handleExportCsv = () => {
-    const csv = exportSessionsToCsv(visibleSessions);
+    const csv = exportSessionsToCsv(visibleSessions, lang);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `neuroaffect-grouped-sessions-${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportMarkdownReport = () => {
+    const md = buildSessionMarkdownReport(visibleSessions, lang);
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `neuroaffect-scientific-report-${Date.now()}.md`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -89,7 +119,7 @@ export const SessionsGroupPanel: React.FC<SessionsGroupPanelProps> = ({
 
   return (
     <div className="sessions-panel-stack">
-      {/* Group-by-Group A/B Comparison Cards */}
+      {/* Group-by-Group A/B Comparison Cards + Literature Narrative */}
       <div className="panel-card">
         <div className="panel-title-row">
           <div>
@@ -100,6 +130,9 @@ export const SessionsGroupPanel: React.FC<SessionsGroupPanelProps> = ({
             </h3>
           </div>
           <div className="action-row">
+            <button className="primary-btn compact-btn" onClick={handleExportMarkdownReport}>
+              <FileText size={13} /> {t.exportSciReport}
+            </button>
             <button className="secondary-btn compact-btn" onClick={handleExportCsv}>
               <Download size={13} /> {t.exportSessionsCsv}
             </button>
@@ -147,6 +180,16 @@ export const SessionsGroupPanel: React.FC<SessionsGroupPanelProps> = ({
             </div>
           ))}
         </div>
+
+        {abComparisonNarrative && (
+          <div className="lit-callout">
+            <div className="lit-callout-head">
+              <BookOpenCheck size={15} className="cyan-text" />
+              <strong>{t.abLiteratureTitle}</strong>
+            </div>
+            <p>{abComparisonNarrative}</p>
+          </div>
+        )}
       </div>
 
       {/* Individual Recorded Sessions Table */}
@@ -185,45 +228,100 @@ export const SessionsGroupPanel: React.FC<SessionsGroupPanelProps> = ({
               </tr>
             </thead>
             <tbody>
-              {visibleSessions.map((s) => (
-                <tr key={s.id}>
-                  <td>
-                    <span className="iso-pill">{s.groupName}</span>
-                  </td>
-                  <td>
-                    <strong>{s.testName}</strong>
-                    {s.notes && <div className="limitation-note">{s.notes}</div>}
-                  </td>
-                  <td className="mono-cell">{s.participantCode}</td>
-                  <td className="mono-cell">
-                    {s.durationSec}s ({s.sampleCount})
-                  </td>
-                  <td>
-                    <span className="dot" style={{ background: EMOTION_COLORS[s.dominantEmotion], marginRight: 6 }} />
-                    {t.emotions[s.dominantEmotion]}
-                  </td>
-                  <td className="mono-cell">
-                    <strong>{s.avgStress}</strong> / {s.peakStress}
-                  </td>
-                  <td className="mono-cell">{s.avgCognitiveLoad}/100</td>
-                  <td className="mono-cell">
-                    {s.avgHrBpm} bpm / {s.avgHrvMs} ms
-                  </td>
-                  <td>
-                    <button
-                      className="icon-mini-btn danger"
-                      onClick={() => onDeleteSession(s.id)}
-                      title="Delete session"
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {visibleSessions.map((s) => {
+                const isSelected = activeSession?.id === s.id;
+                return (
+                  <tr
+                    key={s.id}
+                    className={isSelected ? 'selected-session-row' : 'clickable-row'}
+                    onClick={() => setSelectedSessionId(s.id)}
+                  >
+                    <td>
+                      <span className="iso-pill">{s.groupName}</span>
+                    </td>
+                    <td>
+                      <strong>{s.testName}</strong>
+                      {s.notes && <div className="limitation-note">{s.notes}</div>}
+                    </td>
+                    <td className="mono-cell">{s.participantCode}</td>
+                    <td className="mono-cell">
+                      {s.durationSec}s ({s.sampleCount})
+                    </td>
+                    <td>
+                      <span className="dot" style={{ background: EMOTION_COLORS[s.dominantEmotion], marginRight: 6 }} />
+                      {t.emotions[s.dominantEmotion]}
+                    </td>
+                    <td className="mono-cell">
+                      <strong>{s.avgStress}</strong> / {s.peakStress}
+                    </td>
+                    <td className="mono-cell">{s.avgCognitiveLoad}/100</td>
+                    <td className="mono-cell">
+                      {s.avgHrBpm} bpm / {s.avgHrvMs} ms
+                    </td>
+                    <td>
+                      <button
+                        className="icon-mini-btn danger"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteSession(s.id);
+                        }}
+                        title="Delete session"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* Detailed Literature-Backed Interpretation for Selected Session */}
+      {activeSession && activeInterpretation && (
+        <div className="panel-card">
+          <div className="panel-title-row">
+            <div>
+              <span className={`prio-pill ${activeInterpretation.riskLevel === 'high' ? 'high' : activeInterpretation.riskLevel === 'moderate' ? 'medium' : 'low'}`}>
+                {activeInterpretation.headline}
+              </span>
+              <h3>
+                <BookOpenCheck size={16} style={{ display: 'inline', verticalAlign: '-3px', marginRight: 6 }} />
+                {t.litInterpretationTitle}: {activeSession.testName} ({activeSession.participantCode})
+              </h3>
+            </div>
+            <span className="iso-pill">{activeSession.groupName}</span>
+          </div>
+
+          <div className="findings-grid">
+            {activeInterpretation.findings.map((f) => (
+              <div key={f.domain} className="finding-card">
+                <div className="row-between" style={{ marginBottom: 4 }}>
+                  <strong>{f.domain}</strong>
+                  <span className={`prio-pill ${f.severity === 'high' ? 'high' : f.severity === 'moderate' ? 'medium' : 'low'}`}>
+                    {f.severity}
+                  </span>
+                </div>
+                <p className="finding-text">{f.text}</p>
+                <div className="finding-citation">{f.citation}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="qa-recs-box">
+            <h4>{t.qaRecommendationsTitle}</h4>
+            <ul>
+              {activeInterpretation.qaRecommendations.map((rec, idx) => (
+                <li key={idx}>
+                  <CheckCircle2 size={14} className="emerald-text" />
+                  <span>{rec}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
