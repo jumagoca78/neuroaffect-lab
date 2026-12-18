@@ -305,3 +305,40 @@ export interface TrackerCard {
   createdAt: number;
   updatedAt: number;
 }
+
+export interface SessionMetadataInput {
+  testName: string;
+  groupName: string;
+  participantCode: string;
+  linkedCardId: string | null;
+  notes: string;
+}
+
+export interface RecordedTestSession {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  testName: string;
+  groupName: string;
+  participantCode: string;
+  linkedCardId: string | null;
+  notes: string;
+  startedAt: number;
+  endedAt: number;
+  durationSec: number;
+  sampleCount: number;
+  dominantEmotion: EmotionLabel;
+  avgStress: number;
+  peakStress: number;
+  avgCognitiveLoad: number;
+  avgIncongruence: number;
+  avgValence: number;
+  avgArousal: number;
+  avgHrBpm: number;
+  avgHrvMs: number;
+  avgPerclosPct: number;
+  avgScrollThrash: number;
+  avgBackspacePct: number;
+  p95LatencyMs: number;
+  modelUsed: 'literature-fusion' | 'personalized-mlp';
+}

@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  aggregateRecordedSession,
   authenticateUser,
   createInitialStore,
   createUserAccount,
+  exportSessionsToCsv,
   exportTrackerToCsv,
   validateAndSanitizeWorkspaceImport,
 } from '../accountStore';
@@ -104,5 +106,80 @@ describe('Security Layer & Account Store Hardening', () => {
     const huge = 'x'.repeat(2 * 1024 * 1024 + 10);
     const tooBig = validateAndSanitizeWorkspaceImport(huge);
     expect(tooBig.ok).toBe(false);
+  });
+
+  it('aggregates grouped test session statistics and sanitizes exported session CSVs (CWE-1236)', () => {
+    const start = 1_700_000_000_000;
+    const end = start + 30_000;
+    const session = aggregateRecordedSession(
+      {
+        testName: '=SUM(A1:A5) Stress Task',
+        groupName: 'Group B · Defect UI',
+        participantCode: 'P-07',
+        linkedCardId: 'card-w7-usability-ab',
+        notes: 'High stress peak',
+      },
+      { id: 'u1', name: 'Evaluator' },
+      start,
+      end,
+      [
+        {
+          emotion: 'Calm / Flow',
+          stressIndex: 20,
+          cognitiveLoad: 30,
+          incongruence: 10,
+          valence: 0.3,
+          arousal: -0.2,
+          heartRateBpm: 70,
+          hrvRmssdMs: 60,
+          perclosPct: 4,
+          scrollThrashPerMin: 2,
+          backspaceRatePct: 3,
+          p95LatencyMs: 0.3,
+          modelUsed: 'literature-fusion',
+        },
+        {
+          emotion: 'Stressed / Anxious',
+          stressIndex: 80,
+          cognitiveLoad: 70,
+          incongruence: 30,
+          valence: -0.5,
+          arousal: 0.6,
+          heartRateBpm: 96,
+          hrvRmssdMs: 24,
+          perclosPct: 6,
+          scrollThrashPerMin: 12,
+          backspaceRatePct: 17,
+          p95LatencyMs: 0.5,
+          modelUsed: 'literature-fusion',
+        },
+        {
+          emotion: 'Stressed / Anxious',
+          stressIndex: 86,
+          cognitiveLoad: 80,
+          incongruence: 20,
+          valence: -0.4,
+          arousal: 0.8,
+          heartRateBpm: 100,
+          hrvRmssdMs: 21,
+          perclosPct: 5,
+          scrollThrashPerMin: 16,
+          backspaceRatePct: 22,
+          p95LatencyMs: 0.4,
+          modelUsed: 'literature-fusion',
+        },
+      ]
+    );
+
+    expect(session.durationSec).toBe(30);
+    expect(session.sampleCount).toBe(3);
+    expect(session.dominantEmotion).toBe('Stressed / Anxious');
+    expect(session.peakStress).toBe(86);
+    expect(session.avgStress).toBe(62);
+    expect(session.groupName).toBe('Group B · Defect UI');
+
+    const csv = exportSessionsToCsv([session]);
+    expect(csv).toContain('"\'=SUM(A1:A5) Stress Task"');
+    expect(csv).toContain('"Group B · Defect UI"');
   });
 });

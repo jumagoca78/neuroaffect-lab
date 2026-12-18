@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowLeft,
   ArrowRight,
+  BarChart3,
   CheckSquare,
   Download,
   Kanban,
@@ -21,14 +22,17 @@ import {
   EyeGazeMetrics,
   KeyboardMetrics,
   MouseMetrics,
+  RecordedTestSession,
   TrackerCard,
   UserAccount,
 } from '../types/biosignals';
 import { exportTrackerToCsv, moveCardStatus } from '../storage/accountStore';
 import { useI18n } from '../i18n/LanguageContext';
+import { SessionsGroupPanel } from './SessionsGroupPanel';
 
 interface SemesterTrackerTabProps {
   cards: TrackerCard[];
+  recordedSessions: RecordedTestSession[];
   currentUser: UserAccount;
   fused: FusedEmotionState;
   micro: MicroExpressionMetrics;
@@ -37,6 +41,8 @@ interface SemesterTrackerTabProps {
   mouse: MouseMetrics;
   latency: LatencyStats;
   onUpdateCards: (cards: TrackerCard[]) => void;
+  onDeleteSession: (sessionId: string) => void;
+  onRequestNewSession: () => void;
 }
 
 const COLUMNS: Array<{ id: KanbanStatus; title: string; accent: string }> = [
@@ -57,6 +63,7 @@ const ISO_TAGS: IsoQualityTag[] = [
 
 export const SemesterTrackerTab: React.FC<SemesterTrackerTabProps> = ({
   cards,
+  recordedSessions,
   currentUser,
   fused,
   micro,
@@ -65,8 +72,11 @@ export const SemesterTrackerTab: React.FC<SemesterTrackerTabProps> = ({
   mouse,
   latency,
   onUpdateCards,
+  onDeleteSession,
+  onRequestNewSession,
 }) => {
   const { t } = useI18n();
+  const [viewMode, setViewMode] = useState<'kanban' | 'sessions'>('kanban');
   const [ownerScope, setOwnerScope] = useState<'all' | 'mine'>(
     currentUser.role === 'instructor' ? 'all' : 'mine'
   );
@@ -219,6 +229,20 @@ export const SemesterTrackerTab: React.FC<SemesterTrackerTabProps> = ({
           <div className="tracker-header-actions">
             <div className="seg-group">
               <button
+                className={`seg-btn ${viewMode === 'kanban' ? 'active' : ''}`}
+                onClick={() => setViewMode('kanban')}
+              >
+                <Kanban size={13} /> {t.kanbanViewTab}
+              </button>
+              <button
+                className={`seg-btn ${viewMode === 'sessions' ? 'active' : ''}`}
+                onClick={() => setViewMode('sessions')}
+              >
+                <BarChart3 size={13} /> {t.groupedSessionsTab} ({recordedSessions.length})
+              </button>
+            </div>
+            <div className="seg-group">
+              <button
                 className={`seg-btn ${ownerScope === 'all' ? 'active' : ''}`}
                 onClick={() => setOwnerScope('all')}
               >
@@ -369,7 +393,14 @@ export const SemesterTrackerTab: React.FC<SemesterTrackerTabProps> = ({
         )}
       </div>
 
-      {/* 4-Column Drag-and-Drop Kanban Board */}
+      {/* Sub-view: Grouped Sessions A/B Comparison OR 4-Column Kanban Board */}
+      {viewMode === 'sessions' ? (
+        <SessionsGroupPanel
+          sessions={recordedSessions}
+          onDeleteSession={onDeleteSession}
+          onRequestNewSession={onRequestNewSession}
+        />
+      ) : (
       <div className="kanban-board">
         {COLUMNS.map((col, colIdx) => {
           const colCards = visibleCards.filter((c) => c.status === col.id);
@@ -513,6 +544,7 @@ export const SemesterTrackerTab: React.FC<SemesterTrackerTabProps> = ({
           );
         })}
       </div>
+      )}
     </div>
   );
 };

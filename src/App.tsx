@@ -5,6 +5,7 @@ import {
   BookOpen,
   Brain,
   CheckCircle2,
+  CircleDot,
   Cpu,
   Download,
   Gauge,
@@ -17,6 +18,7 @@ import {
   Radio,
   ShieldCheck,
   Sliders,
+  Square,
   Sun,
   Target,
   UserCircle2,
@@ -32,6 +34,8 @@ import {
   LatencyStats,
   MicroExpressionMetrics,
   MouseMetrics,
+  RecordedTestSession,
+  SessionMetadataInput,
   SimulatorPreset,
   TimelinePoint,
   TrackerCard,
@@ -52,7 +56,9 @@ import {
   LatencyMonitor,
 } from './engines/fusionEngine';
 import {
+  aggregateRecordedSession,
   loadWorkspaceStore,
+  RawSessionTick,
   saveWorkspaceStore,
   WorkspaceStoreData,
 } from './storage/accountStore';
@@ -68,6 +74,7 @@ import { SemesterTrackerTab } from './components/SemesterTrackerTab';
 import { ResearchTab } from './components/ResearchTab';
 import { TutorialModal } from './components/TutorialModal';
 import { AccountModal } from './components/AccountModal';
+import { SessionRecorderModal } from './components/SessionRecorderModal';
 import { useI18n } from './i18n/LanguageContext';
 import { LANGUAGE_META, LanguageCode } from './i18n/translations';
 import { useTheme } from './theme/ThemeContext';
@@ -113,6 +120,16 @@ export default function App() {
   // Modals (auto-open tutorial for first-time users who haven't completed onboarding)
   const [tutorialOpen, setTutorialOpen] = useState<boolean>(() => !currentUser.tutorialCompleted);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [sessionModalOpen, setSessionModalOpen] = useState(false);
+
+  // Structured Test Session Recorder state
+  const [activeSession, setActiveSession] = useState<{
+    meta: SessionMetadataInput;
+    startedAt: number;
+    elapsedSec: number;
+  } | null>(null);
+  const activeSessionRef = useRef<typeof activeSession>(null);
+  const recordingTicksRef = useRef<RawSessionTick[]>([]);
 
   // Hardware sensor & tracking control state
   const [trackingEnabled, setTrackingEnabled] = useState(true);
@@ -273,6 +290,20 @@ export default function App() {
     return () => window.clearInterval(interval);
   }, [calibratingBaseline, currentUser.id]);
 
+  // Session elapsed timer
+  useEffect(() => {
+    activeSessionRef.current = activeSession;
+  }, [activeSession]);
+
+  const isRecordingSession = activeSession !== null;
+  useEffect(() => {
+    if (!isRecordingSession) return;
+    const id = window.setInterval(() => {
+      setActiveSession((curr) => (curr ? { ...curr, elapsedSec: curr.elapsedSec + 1 } : null));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [isRecordingSession]);
+
   // Core multimodal telemetry & fusion heartbeat (6.5 Hz)
   useEffect(() => {
     if (!trackingEnabled) return;
@@ -351,6 +382,24 @@ export default function App() {
         baselineSamplesRef.current.hr.push(nextMicro.rppg.heartRateBpm);
       }
 
+      if (activeSessionRef.current) {
+        recordingTicksRef.current.push({
+          emotion: fused.primaryEmotion,
+          stressIndex: fused.stressIndex,
+          cognitiveLoad: fused.cognitiveLoad,
+          incongruence: fused.crossModalIncongruence,
+          valence: fused.valence,
+          arousal: fused.arousal,
+          heartRateBpm: nextMicro.rppg.heartRateBpm,
+          hrvRmssdMs: nextMicro.rppg.hrvRmssdMs,
+          perclosPct: nextGaze.perclosPct,
+          scrollThrashPerMin: nextMouse.scrollThrashPerMin,
+          backspaceRatePct: Math.round(nextKb.backspaceRate * 100),
+          p95LatencyMs: lat.p95Ms,
+          modelUsed: fused.modelUsed,
+        });
+      }
+
       setMicroMetrics(nextMicro);
       setGazeMetrics(nextGaze);
       setVoiceMetrics(nextVoice);
@@ -409,6 +458,114 @@ export default function App() {
       saveWorkspaceStore(next);
       return next;
     });
+  };
+
+  const handleStartTestSession = (meta: SessionMetadataInput) => {
+    recordingTicksRef.current = [];
+    setTrackingEnabled(true);
+    setActiveSession({
+      meta,
+      startedAt: Date.now(),
+      elapsedSec: 0,
+    });
+  };
+
+  const handleStopAndSaveSession = () => {
+    if (!activeSession) return;
+    const endedAt = Date.now();
+    const ticks =
+      recordingTicksRef.current.length > 0
+        ? recordingTicksRef.current
+        : [
+            {
+              emotion: fusedState.primaryEmotion,
+              stressIndex: fusedState.stressIndex,
+              cognitiveLoad: fusedState.cognitiveLoad,
+              incongruence: fusedState.crossModalIncongruence,
+              valence: fusedState.valence,
+              arousal: fusedState.arousal,
+              heartRateBpm: microMetrics.rppg.heartRateBpm,
+              hrvRmssdMs: microMetrics.rppg.hrvRmssdMs,
+              perclosPct: gazeMetrics.perclosPct,
+              scrollThrashPerMin: mouseMetrics.scrollThrashPerMin,
+              backspaceRatePct: Math.round(keyboardMetrics.backspaceRate * 100),
+              p95LatencyMs: latencyStats.p95Ms,
+              modelUsed: fusedState.modelUsed,
+            },
+          ];
+
+    const summary: RecordedTestSession = aggregateRecordedSession(
+      activeSession.meta,
+      { id: currentUser.id, name: currentUser.name },
+      activeSession.startedAt,
+      endedAt,
+      ticks
+    );
+
+    setStore((curr) => {
+      const nextCards = summary.linkedCardId
+        ? curr.trackerCards.map((c) => {
+            if (c.id !== summary.linkedCardId) return c;
+            return {
+              ...c,
+              status: c.status === 'backlog' ? ('in_progress' as const) : c.status,
+              updatedAt: endedAt,
+              sessions: [
+                {
+                  id: summary.id,
+                  capturedAt: endedAt,
+                  capturedBy: `${summary.participantCode} · ${summary.groupName}`,
+                  primaryEmotion: summary.dominantEmotion,
+                  stressIndex: summary.avgStress,
+                  cognitiveLoad: summary.avgCognitiveLoad,
+                  incongruence: summary.avgIncongruence,
+                  heartRateBpm: summary.avgHrBpm,
+                  hrvRmssdMs: summary.avgHrvMs,
+                  perclosPct: summary.avgPerclosPct,
+                  scrollThrashPerMin: summary.avgScrollThrash,
+                  backspaceRatePct: summary.avgBackspacePct,
+                  p95LatencyMs: summary.p95LatencyMs,
+                  modelUsed: summary.modelUsed,
+                  notes: `[${summary.groupName}] ${summary.testName} (${summary.durationSec}s)`,
+                },
+                ...c.sessions,
+              ],
+            };
+          })
+        : curr.trackerCards;
+
+      const next: WorkspaceStoreData = {
+        ...curr,
+        trackerCards: nextCards,
+        recordedSessions: [summary, ...curr.recordedSessions],
+      };
+      saveWorkspaceStore(next);
+      return next;
+    });
+
+    recordingTicksRef.current = [];
+    setActiveSession(null);
+  };
+
+  const handleDeleteRecordedSession = (sessionId: string) => {
+    setStore((curr) => {
+      const next: WorkspaceStoreData = {
+        ...curr,
+        recordedSessions: curr.recordedSessions.filter((s) => s.id !== sessionId),
+      };
+      saveWorkspaceStore(next);
+      return next;
+    });
+  };
+
+  const existingGroups = Array.from(
+    new Set(store.recordedSessions.map((s) => s.groupName).filter(Boolean))
+  );
+
+  const formatTimer = (sec: number) => {
+    const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+    const ss = String(sec % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
   };
 
   const handleCloseTutorial = (markCompleted: boolean) => {
@@ -695,6 +852,28 @@ export default function App() {
             {trackingEnabled ? <Pause size={13} /> : <Play size={13} />}
             <span>{trackingEnabled ? t.trackingActive : t.trackingPaused}</span>
           </button>
+
+          {activeSession ? (
+            <button
+              className="session-rec-btn recording"
+              onClick={handleStopAndSaveSession}
+              title={t.stopSaveSessionBtn}
+            >
+              <Square size={12} />
+              <span>
+                {t.recordingLabel} · {activeSession.meta.groupName} ·{' '}
+                {formatTimer(activeSession.elapsedSec)} · {t.stopSaveSessionBtn}
+              </span>
+            </button>
+          ) : (
+            <button
+              className="session-rec-btn"
+              onClick={() => setSessionModalOpen(true)}
+            >
+              <CircleDot size={13} />
+              <span>{t.startSessionBtn}</span>
+            </button>
+          )}
 
           <span className="control-label">
             <Radio size={13} /> {t.modeLabel}
@@ -989,6 +1168,7 @@ export default function App() {
         {activeTab === 'tracker' && (
           <SemesterTrackerTab
             cards={store.trackerCards}
+            recordedSessions={store.recordedSessions}
             currentUser={currentUser}
             fused={fusedState}
             micro={microMetrics}
@@ -997,11 +1177,21 @@ export default function App() {
             mouse={mouseMetrics}
             latency={latencyStats}
             onUpdateCards={handleUpdateTrackerCards}
+            onDeleteSession={handleDeleteRecordedSession}
+            onRequestNewSession={() => setSessionModalOpen(true)}
           />
         )}
 
         {activeTab === 'research' && <ResearchTab />}
       </main>
+
+      <SessionRecorderModal
+        open={sessionModalOpen}
+        existingGroups={existingGroups}
+        trackerCards={store.trackerCards}
+        onClose={() => setSessionModalOpen(false)}
+        onStartSession={handleStartTestSession}
+      />
 
       <TutorialModal
         open={tutorialOpen}

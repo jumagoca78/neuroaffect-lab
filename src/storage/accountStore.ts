@@ -1,7 +1,10 @@
 import {
   BaselineProfile,
   BiosignalSessionSnapshot,
+  EmotionLabel,
   KanbanStatus,
+  RecordedTestSession,
+  SessionMetadataInput,
   TrackerCard,
   TrainingSample,
   UserAccount,
@@ -27,6 +30,23 @@ export interface WorkspaceStoreData {
   baselinesByUser: Record<string, BaselineProfile | null>;
   samplesByUser: Record<string, TrainingSample[]>;
   trackerCards: TrackerCard[];
+  recordedSessions: RecordedTestSession[];
+}
+
+export interface RawSessionTick {
+  emotion: EmotionLabel;
+  stressIndex: number;
+  cognitiveLoad: number;
+  incongruence: number;
+  valence: number;
+  arousal: number;
+  heartRateBpm: number;
+  hrvRmssdMs: number;
+  perclosPct: number;
+  scrollThrashPerMin: number;
+  backspaceRatePct: number;
+  p95LatencyMs: number;
+  modelUsed: 'literature-fusion' | 'personalized-mlp';
 }
 
 export async function hashPasswordLegacySha256(plain: string): Promise<string> {
@@ -182,6 +202,68 @@ function buildSeedCards(): TrackerCard[] {
   ];
 }
 
+function buildSeedSessions(): RecordedTestSession[] {
+  const now = Date.now();
+  return [
+    {
+      id: 'rec-seed-a1',
+      ownerId: 'usr-student-demo',
+      ownerName: 'Alex Rivera (Student)',
+      testName: 'Checkout Form A — Clean Validation',
+      groupName: 'Group A · Clean UI',
+      participantCode: 'P-01',
+      linkedCardId: 'card-w7-usability-ab',
+      notes: 'Smooth completion with minimal corrections and steady gaze.',
+      startedAt: now - 86400000 * 2 - 65000,
+      endedAt: now - 86400000 * 2,
+      durationSec: 65,
+      sampleCount: 420,
+      dominantEmotion: 'Calm / Flow',
+      avgStress: 24,
+      peakStress: 38,
+      avgCognitiveLoad: 28,
+      avgIncongruence: 12,
+      avgValence: 0.36,
+      avgArousal: -0.18,
+      avgHrBpm: 71,
+      avgHrvMs: 58,
+      avgPerclosPct: 4.5,
+      avgScrollThrash: 1,
+      avgBackspacePct: 4,
+      p95LatencyMs: 0.35,
+      modelUsed: 'literature-fusion',
+    },
+    {
+      id: 'rec-seed-b1',
+      ownerId: 'usr-student-demo',
+      ownerName: 'Alex Rivera (Student)',
+      testName: 'Checkout Form B — Ambiguous Errors',
+      groupName: 'Group B · Defect UI',
+      participantCode: 'P-01',
+      linkedCardId: 'card-w7-usability-ab',
+      notes: 'Repeated silent validation failures triggered scroll thrashing and AU23 lip press.',
+      startedAt: now - 86400000 - 82000,
+      endedAt: now - 86400000,
+      durationSec: 82,
+      sampleCount: 530,
+      dominantEmotion: 'Stressed / Anxious',
+      avgStress: 74,
+      peakStress: 89,
+      avgCognitiveLoad: 72,
+      avgIncongruence: 26,
+      avgValence: -0.44,
+      avgArousal: 0.61,
+      avgHrBpm: 93,
+      avgHrvMs: 25,
+      avgPerclosPct: 6.1,
+      avgScrollThrash: 13,
+      avgBackspacePct: 19,
+      p95LatencyMs: 0.41,
+      modelUsed: 'literature-fusion',
+    },
+  ];
+}
+
 export function createInitialStore(): WorkspaceStoreData {
   const now = Date.now();
   const accounts: UserAccount[] = [
@@ -213,6 +295,7 @@ export function createInitialStore(): WorkspaceStoreData {
     baselinesByUser: {},
     samplesByUser: {},
     trackerCards: buildSeedCards(),
+    recordedSessions: buildSeedSessions(),
   };
 }
 
@@ -309,6 +392,26 @@ export function validateAndSanitizeWorkspaceImport(
       ? candidate.currentUserId
       : validAccounts[0].id;
 
+  const rawSessions = Array.isArray(candidate.recordedSessions)
+    ? candidate.recordedSessions.slice(0, 500)
+    : [];
+  const validSessions: RecordedTestSession[] = rawSessions
+    .filter(
+      (s): s is RecordedTestSession =>
+        Boolean(s && typeof s === 'object' && typeof s.id === 'string' && typeof s.testName === 'string')
+    )
+    .map((s) => ({
+      ...s,
+      id: sanitizePlainText(s.id, 64),
+      ownerId: sanitizePlainText(String(s.ownerId ?? validAccounts[0].id), 64),
+      ownerName: sanitizePlainText(String(s.ownerName ?? validAccounts[0].name), 80),
+      testName: sanitizePlainText(s.testName, 140),
+      groupName: sanitizePlainText(String(s.groupName ?? 'Default Group'), 80),
+      participantCode: sanitizePlainText(String(s.participantCode ?? 'P-01'), 32),
+      linkedCardId: typeof s.linkedCardId === 'string' ? sanitizePlainText(s.linkedCardId, 64) : null,
+      notes: sanitizePlainText(String(s.notes ?? ''), 500),
+    }));
+
   return {
     ok: true,
     data: {
@@ -323,6 +426,7 @@ export function validateAndSanitizeWorkspaceImport(
           ? candidate.samplesByUser
           : {},
       trackerCards: validCards,
+      recordedSessions: validSessions,
     },
   };
 }
@@ -484,4 +588,132 @@ export function moveCardStatus(
   status: KanbanStatus
 ): TrackerCard[] {
   return cards.map((c) => (c.id === cardId ? { ...c, status, updatedAt: Date.now() } : c));
+}
+
+export function aggregateRecordedSession(
+  meta: SessionMetadataInput,
+  owner: { id: string; name: string },
+  startedAt: number,
+  endedAt: number,
+  ticks: RawSessionTick[]
+): RecordedTestSession {
+  const n = Math.max(1, ticks.length);
+  const avg = (getter: (t: RawSessionTick) => number) =>
+    ticks.reduce((acc, item) => acc + getter(item), 0) / n;
+
+  const emotionCounts = new Map<EmotionLabel, number>();
+  let peakStress = 0;
+  for (const t of ticks) {
+    emotionCounts.set(t.emotion, (emotionCounts.get(t.emotion) ?? 0) + 1);
+    if (t.stressIndex > peakStress) peakStress = t.stressIndex;
+  }
+
+  let dominantEmotion: EmotionLabel = 'Calm / Flow';
+  let maxCount = -1;
+  emotionCounts.forEach((cnt, emo) => {
+    if (cnt > maxCount) {
+      maxCount = cnt;
+      dominantEmotion = emo;
+    }
+  });
+
+  const validHr = ticks.filter((t) => t.heartRateBpm > 0);
+  const avgHrBpm =
+    validHr.length > 0
+      ? Math.round(validHr.reduce((a, t) => a + t.heartRateBpm, 0) / validHr.length)
+      : 0;
+  const validHrv = ticks.filter((t) => t.hrvRmssdMs > 0);
+  const avgHrvMs =
+    validHrv.length > 0
+      ? Math.round(validHrv.reduce((a, t) => a + t.hrvRmssdMs, 0) / validHrv.length)
+      : 0;
+
+  return {
+    id: `rec-${endedAt}-${Math.random().toString(36).slice(2, 5)}`,
+    ownerId: owner.id,
+    ownerName: owner.name,
+    testName: sanitizePlainText(meta.testName, 140) || 'Untitled Test Session',
+    groupName: sanitizePlainText(meta.groupName, 80) || 'General Group',
+    participantCode: sanitizePlainText(meta.participantCode, 32) || 'P-01',
+    linkedCardId: meta.linkedCardId,
+    notes: sanitizePlainText(meta.notes, 500),
+    startedAt,
+    endedAt,
+    durationSec: Math.max(1, Math.round((endedAt - startedAt) / 1000)),
+    sampleCount: ticks.length,
+    dominantEmotion,
+    avgStress: Math.round(avg((t) => t.stressIndex)),
+    peakStress: Math.round(peakStress),
+    avgCognitiveLoad: Math.round(avg((t) => t.cognitiveLoad)),
+    avgIncongruence: Math.round(avg((t) => t.incongruence)),
+    avgValence: Number(avg((t) => t.valence).toFixed(2)),
+    avgArousal: Number(avg((t) => t.arousal).toFixed(2)),
+    avgHrBpm,
+    avgHrvMs,
+    avgPerclosPct: Number(avg((t) => t.perclosPct).toFixed(1)),
+    avgScrollThrash: Math.round(avg((t) => t.scrollThrashPerMin)),
+    avgBackspacePct: Math.round(avg((t) => t.backspaceRatePct)),
+    p95LatencyMs: Number(avg((t) => t.p95LatencyMs).toFixed(2)),
+    modelUsed: ticks[ticks.length - 1]?.modelUsed ?? 'literature-fusion',
+  };
+}
+
+export function exportSessionsToCsv(sessions: RecordedTestSession[]): string {
+  const headers = [
+    'Session ID',
+    'Group / Condition',
+    'Test Name',
+    'Participant',
+    'Evaluator',
+    'Started At',
+    'Duration (s)',
+    'Samples',
+    'Dominant Emotion',
+    'Avg Stress',
+    'Peak Stress',
+    'Avg Cognitive Load',
+    'Avg Incongruence %',
+    'Avg Valence',
+    'Avg Arousal',
+    'Avg HR (BPM)',
+    'Avg HRV (ms)',
+    'Avg PERCLOS %',
+    'Avg Scroll Thrash/m',
+    'Avg Backspace %',
+    'p95 Latency (ms)',
+    'Model',
+    'Notes',
+  ];
+
+  const rows = sessions.map((s) =>
+    [
+      s.id,
+      s.groupName,
+      s.testName,
+      s.participantCode,
+      s.ownerName,
+      new Date(s.startedAt).toISOString(),
+      s.durationSec,
+      s.sampleCount,
+      s.dominantEmotion,
+      s.avgStress,
+      s.peakStress,
+      s.avgCognitiveLoad,
+      s.avgIncongruence,
+      s.avgValence,
+      s.avgArousal,
+      s.avgHrBpm,
+      s.avgHrvMs,
+      s.avgPerclosPct,
+      s.avgScrollThrash,
+      s.avgBackspacePct,
+      s.p95LatencyMs,
+      s.modelUsed,
+      s.notes,
+    ]
+      .map(escapeCsvCellSafe)
+      .join(',')
+  );
+
+  return [headers.map(escapeCsvCellSafe).join(','), ...rows].join('\n');
 }

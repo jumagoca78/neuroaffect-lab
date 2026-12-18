@@ -37,8 +37,35 @@ export interface TranslationBundle {
   modeLiveOnly: string;
   trackingActive: string;
   trackingPaused: string;
+  startSessionBtn: string;
+  stopSaveSessionBtn: string;
+  recordingLabel: string;
   enableKeyboard: string;
   enableMouse: string;
+  sessionModalTag: string;
+  sessionModalTitle: string;
+  sessionTestName: string;
+  sessionTestNamePh: string;
+  sessionGroupName: string;
+  sessionGroupNamePh: string;
+  sessionParticipant: string;
+  sessionLinkedCard: string;
+  sessionNoCard: string;
+  sessionNotes: string;
+  sessionNotesPh: string;
+  sessionStartSubmit: string;
+  kanbanViewTab: string;
+  groupedSessionsTab: string;
+  groupComparisonTitle: string;
+  sessionsWord: string;
+  avgStressCol: string;
+  peakStressCol: string;
+  avgLoadCol: string;
+  durationCol: string;
+  participantCol: string;
+  emotionCol: string;
+  exportSessionsCsv: string;
+  noSessionsYet: string;
   presetLabel: string;
   presets: Record<SimulatorPreset, string>;
   calibrateBaseline: string;
@@ -303,8 +330,35 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
     modeLiveOnly: 'Live Hardware Only',
     trackingActive: 'Tracking ON',
     trackingPaused: 'Tracking Paused',
+    startSessionBtn: 'Start Test Session',
+    stopSaveSessionBtn: 'Stop & Save',
+    recordingLabel: 'REC',
     enableKeyboard: 'Enable Keys',
     enableMouse: 'Enable Mouse',
+    sessionModalTag: 'Structured Usability & QA Experiment',
+    sessionModalTitle: 'Start New Grouped Test Session',
+    sessionTestName: 'Test / Task Name',
+    sessionTestNamePh: 'Task 1: Checkout Form Validation',
+    sessionGroupName: 'Group / Condition (for A/B Grouping)',
+    sessionGroupNamePh: 'Group A · Clean UI',
+    sessionParticipant: 'Participant Code (anonymized)',
+    sessionLinkedCard: 'Link to Semester Tracker Card (optional)',
+    sessionNoCard: 'None (save to Grouped Sessions only)',
+    sessionNotes: 'Test Notes / Context',
+    sessionNotesPh: 'Browser, task instructions, or UI defects under evaluation…',
+    sessionStartSubmit: 'Start Recording Session',
+    kanbanViewTab: 'Kanban Board',
+    groupedSessionsTab: 'Grouped Sessions',
+    groupComparisonTitle: 'Group / Condition A/B Comparison',
+    sessionsWord: 'sessions',
+    avgStressCol: 'Avg Stress',
+    peakStressCol: 'Peak Stress',
+    avgLoadCol: 'Avg Load',
+    durationCol: 'Duration',
+    participantCol: 'Participant',
+    emotionCol: 'Dominant Emotion',
+    exportSessionsCsv: 'Export Sessions CSV',
+    noSessionsYet: 'No recorded sessions yet. Click "Start Test Session" in the top bar to record and group a test.',
     presetLabel: 'Preset:',
     presets: {
       calm: 'Calm Flow',
@@ -713,8 +767,35 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
     modeLiveOnly: 'Solo Hardware Real',
     trackingActive: 'Tracking Activo',
     trackingPaused: 'Tracking Pausado',
+    startSessionBtn: 'Iniciar Sesión',
+    stopSaveSessionBtn: 'Detener y Guardar',
+    recordingLabel: 'GRAB',
     enableKeyboard: 'Activar Teclado',
     enableMouse: 'Activar Ratón',
+    sessionModalTag: 'Experimento Estructurado de QA y Usabilidad',
+    sessionModalTitle: 'Iniciar Nueva Sesión de Prueba Agrupada',
+    sessionTestName: 'Nombre de la Prueba / Tarea',
+    sessionTestNamePh: 'Tarea 1: Validación de Formulario Checkout',
+    sessionGroupName: 'Grupo / Condición (para Agrupar A/B)',
+    sessionGroupNamePh: 'Grupo A · UI Limpia',
+    sessionParticipant: 'Código de Participante (anonimizado)',
+    sessionLinkedCard: 'Vincular a Tarjeta del Semester Tracker (opcional)',
+    sessionNoCard: 'Ninguna (guardar solo en Sesiones Agrupadas)',
+    sessionNotes: 'Notas / Contexto de la Prueba',
+    sessionNotesPh: 'Navegador, instrucciones de tarea o defectos de UI evaluados…',
+    sessionStartSubmit: 'Comenzar Grabación de Sesión',
+    kanbanViewTab: 'Tablero Kanban',
+    groupedSessionsTab: 'Sesiones Agrupadas',
+    groupComparisonTitle: 'Comparativa Agrupada por Condición / Grupo',
+    sessionsWord: 'sesiones',
+    avgStressCol: 'Estrés Medio',
+    peakStressCol: 'Pico Estrés',
+    avgLoadCol: 'Carga Media',
+    durationCol: 'Duración',
+    participantCol: 'Participante',
+    emotionCol: 'Emoción Dominante',
+    exportSessionsCsv: 'Exportar Sesiones CSV',
+    noSessionsYet: 'Aún no hay sesiones grabadas. Pulsa "Iniciar Sesión" en la barra superior para grabar y agrupar una prueba.',
     presetLabel: 'Escenario:',
     presets: {
       calm: 'Calma / Flujo',
@@ -1123,8 +1204,35 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
     modeLiveOnly: 'Nur Live-Hardware',
     trackingActive: 'Tracking AN',
     trackingPaused: 'Tracking Pausiert',
+    startSessionBtn: 'Testsitzung starten',
+    stopSaveSessionBtn: 'Stoppen & Speichern',
+    recordingLabel: 'AUFN',
     enableKeyboard: 'Tastatur an',
     enableMouse: 'Maus an',
+    sessionModalTag: 'Strukturiertes Usability- & QA-Experiment',
+    sessionModalTitle: 'Neue Gruppierte Testsitzung starten',
+    sessionTestName: 'Test- / Aufgabenname',
+    sessionTestNamePh: 'Aufgabe 1: Checkout-Formularvalidierung',
+    sessionGroupName: 'Gruppe / Bedingung (für A/B-Gruppierung)',
+    sessionGroupNamePh: 'Gruppe A · Saubere UI',
+    sessionParticipant: 'Teilnehmercode (anonymisiert)',
+    sessionLinkedCard: 'Mit Semester-Tracker-Karte verknüpfen (optional)',
+    sessionNoCard: 'Keine (nur in Gruppierten Sitzungen speichern)',
+    sessionNotes: 'Testnotizen / Kontext',
+    sessionNotesPh: 'Browser, Aufgabenstellung oder geprüfte UI-Mängel…',
+    sessionStartSubmit: 'Aufzeichnung starten',
+    kanbanViewTab: 'Kanban-Board',
+    groupedSessionsTab: 'Gruppierte Sitzungen',
+    groupComparisonTitle: 'Gruppen- / Bedingungsvergleich (A/B)',
+    sessionsWord: 'Sitzungen',
+    avgStressCol: 'Ø Stress',
+    peakStressCol: 'Max. Stress',
+    avgLoadCol: 'Ø Last',
+    durationCol: 'Dauer',
+    participantCol: 'Teilnehmend',
+    emotionCol: 'Dominante Emotion',
+    exportSessionsCsv: 'Sitzungen als CSV',
+    noSessionsYet: 'Noch keine Sitzungen erfasst. Klicke oben auf "Testsitzung starten", um eine Prüfung aufzuzeichnen.',
     presetLabel: 'Profil:',
     presets: {
       calm: 'Ruhe / Flow',
