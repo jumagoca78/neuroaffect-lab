@@ -12,6 +12,8 @@ import {
   Kanban,
   Languages,
   Moon,
+  Pause,
+  Play,
   Radio,
   ShieldCheck,
   Sliders,
@@ -112,7 +114,10 @@ export default function App() {
   const [tutorialOpen, setTutorialOpen] = useState<boolean>(() => !currentUser.tutorialCompleted);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
 
-  // Hardware sensor state
+  // Hardware sensor & tracking control state
+  const [trackingEnabled, setTrackingEnabled] = useState(true);
+  const [keyboardEnabled, setKeyboardEnabled] = useState(true);
+  const [mouseEnabled, setMouseEnabled] = useState(true);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraLoading, setCameraLoading] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -184,27 +189,41 @@ export default function App() {
     setStore(nextStore);
   };
 
-  // Start passive keyboard & mouse engines
+  // Start/stop keyboard listener based on master tracking & per-sensor toggle
   useEffect(() => {
     const kb = keyboardEngineRef.current;
+    if (trackingEnabled && keyboardEnabled) {
+      kb.start();
+    } else {
+      kb.stop();
+    }
+    return () => kb.stop();
+  }, [trackingEnabled, keyboardEnabled]);
+
+  // Start/stop mouse listener based on master tracking & per-sensor toggle
+  useEffect(() => {
     const ms = mouseEngineRef.current;
+    if (trackingEnabled && mouseEnabled) {
+      ms.start();
+    } else {
+      ms.stop();
+    }
+    return () => ms.stop();
+  }, [trackingEnabled, mouseEnabled]);
+
+  // Ensure webcam & microphone release hardware tracks on unmount
+  useEffect(() => {
     const vis = visionEngineRef.current;
     const voc = voiceEngineRef.current;
-
-    kb.start();
-    ms.start();
-
     return () => {
-      kb.stop();
-      ms.stop();
       vis.stop();
       voc.stop();
     };
   }, []);
 
-  // Vision rAF loop when camera is active
+  // Vision rAF loop when camera & master tracking are active
   useEffect(() => {
-    if (!cameraActive) return;
+    if (!cameraActive || !trackingEnabled) return;
     let rafId = 0;
 
     const loop = () => {
@@ -221,7 +240,7 @@ export default function App() {
 
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [cameraActive]);
+  }, [cameraActive, trackingEnabled]);
 
   // Baseline countdown timer
   useEffect(() => {
@@ -256,6 +275,7 @@ export default function App() {
 
   // Core multimodal telemetry & fusion heartbeat (6.5 Hz)
   useEffect(() => {
+    if (!trackingEnabled) return;
     const timer = window.setInterval(() => {
       const t0 = performance.now();
       const sim = simulatorRef.current.step(simPreset, t0);
@@ -291,11 +311,25 @@ export default function App() {
       }
 
       const liveKb = keyboardEngineRef.current.getMetrics();
-      const nextKb = liveKb.affect.confidence > 0.12 || !allowSimFallback ? liveKb : sim.keyboard;
+      const nextKb = !keyboardEnabled
+        ? {
+            ...liveKb,
+            affect: { ...liveKb.affect, active: false, confidence: 0, source: 'off' as const },
+          }
+        : liveKb.affect.confidence > 0.12 || !allowSimFallback
+          ? liveKb
+          : sim.keyboard;
 
       const liveMouse = mouseEngineRef.current.getMetrics();
-      const nextMouse =
-        liveMouse.affect.confidence > 0.15 || !allowSimFallback ? liveMouse : sim.mouse;
+      const nextMouse = !mouseEnabled
+        ? {
+            ...liveMouse,
+            trail: [],
+            affect: { ...liveMouse.affect, active: false, confidence: 0, source: 'off' as const },
+          }
+        : liveMouse.affect.confidence > 0.15 || !allowSimFallback
+          ? liveMouse
+          : sim.mouse;
 
       const fused = fuseMultimodalBiosignals(
         nextMicro,
@@ -342,6 +376,9 @@ export default function App() {
 
     return () => window.clearInterval(timer);
   }, [
+    trackingEnabled,
+    keyboardEnabled,
+    mouseEnabled,
     sensingMode,
     simPreset,
     cameraActive,
@@ -647,9 +684,18 @@ export default function App() {
         </div>
       </header>
 
-      {/* Control strip + Resting Baseline + Latency Performance HUD */}
+      {/* Control strip + Master Tracking Toggle + Resting Baseline + Latency HUD */}
       <div className="control-strip">
         <div className="control-group">
+          <button
+            className={`tracking-btn ${trackingEnabled ? 'active' : 'paused'}`}
+            onClick={() => setTrackingEnabled((v) => !v)}
+            aria-pressed={trackingEnabled}
+          >
+            {trackingEnabled ? <Pause size={13} /> : <Play size={13} />}
+            <span>{trackingEnabled ? t.trackingActive : t.trackingPaused}</span>
+          </button>
+
           <span className="control-label">
             <Radio size={13} /> {t.modeLabel}
           </span>
@@ -907,12 +953,16 @@ export default function App() {
               <KeyboardCard
                 metrics={keyboardMetrics}
                 weightPct={Math.round(fusedState.modalityWeights.keyboard * 100)}
+                enabled={keyboardEnabled && trackingEnabled}
+                onToggle={() => setKeyboardEnabled((v) => !v)}
                 onReset={() => keyboardEngineRef.current.reset()}
               />
 
               <MouseCard
                 metrics={mouseMetrics}
                 weightPct={Math.round(fusedState.modalityWeights.mouse * 100)}
+                enabled={mouseEnabled && trackingEnabled}
+                onToggle={() => setMouseEnabled((v) => !v)}
                 onReset={() => mouseEngineRef.current.reset()}
               />
             </section>

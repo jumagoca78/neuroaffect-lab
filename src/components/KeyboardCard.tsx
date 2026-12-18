@@ -6,12 +6,16 @@ import { useI18n } from '../i18n/LanguageContext';
 interface KeyboardCardProps {
   metrics: KeyboardMetrics;
   weightPct: number;
+  enabled: boolean;
+  onToggle: () => void;
   onReset: () => void;
 }
 
 export const KeyboardCard: React.FC<KeyboardCardProps> = ({
   metrics,
   weightPct,
+  enabled,
+  onToggle,
   onReset,
 }) => {
   const [sampleText, setSampleText] = useState('');
@@ -33,8 +37,16 @@ export const KeyboardCard: React.FC<KeyboardCardProps> = ({
         <div className="header-actions">
           <span className="weight-pill">W: {weightPct}%</span>
           <span className={`source-badge ${metrics.affect.source}`}>
-            <Keyboard size={12} /> {sourceLabel}
+            {sourceLabel}
           </span>
+          <button
+            className={`icon-btn ${enabled ? 'active' : ''}`}
+            onClick={onToggle}
+            aria-pressed={enabled}
+          >
+            <Keyboard size={13} />
+            <span>{enabled ? t.sourceLive : t.enableKeyboard}</span>
+          </button>
         </div>
       </div>
 

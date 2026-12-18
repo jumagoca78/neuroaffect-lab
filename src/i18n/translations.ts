@@ -35,6 +35,10 @@ export interface TranslationBundle {
   modeLabel: string;
   modeHybrid: string;
   modeLiveOnly: string;
+  trackingActive: string;
+  trackingPaused: string;
+  enableKeyboard: string;
+  enableMouse: string;
   presetLabel: string;
   presets: Record<SimulatorPreset, string>;
   calibrateBaseline: string;
@@ -297,6 +301,10 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
     modeLabel: 'Mode:',
     modeHybrid: 'Hybrid (Live + Sim)',
     modeLiveOnly: 'Live Hardware Only',
+    trackingActive: 'Tracking ON',
+    trackingPaused: 'Tracking Paused',
+    enableKeyboard: 'Enable Keys',
+    enableMouse: 'Enable Mouse',
     presetLabel: 'Preset:',
     presets: {
       calm: 'Calm Flow',
@@ -703,6 +711,10 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
     modeLabel: 'Modo:',
     modeHybrid: 'Híbrido (Vivo + Sim)',
     modeLiveOnly: 'Solo Hardware Real',
+    trackingActive: 'Tracking Activo',
+    trackingPaused: 'Tracking Pausado',
+    enableKeyboard: 'Activar Teclado',
+    enableMouse: 'Activar Ratón',
     presetLabel: 'Escenario:',
     presets: {
       calm: 'Calma / Flujo',
@@ -1109,6 +1121,10 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
     modeLabel: 'Modus:',
     modeHybrid: 'Hybrid (Live + Sim)',
     modeLiveOnly: 'Nur Live-Hardware',
+    trackingActive: 'Tracking AN',
+    trackingPaused: 'Tracking Pausiert',
+    enableKeyboard: 'Tastatur an',
+    enableMouse: 'Maus an',
     presetLabel: 'Profil:',
     presets: {
       calm: 'Ruhe / Flow',

@@ -7,12 +7,16 @@ import { useTheme } from '../theme/ThemeContext';
 interface MouseCardProps {
   metrics: MouseMetrics;
   weightPct: number;
+  enabled: boolean;
+  onToggle: () => void;
   onReset: () => void;
 }
 
 export const MouseCard: React.FC<MouseCardProps> = ({
   metrics,
   weightPct,
+  enabled,
+  onToggle,
   onReset,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -80,8 +84,16 @@ export const MouseCard: React.FC<MouseCardProps> = ({
         <div className="header-actions">
           <span className="weight-pill">W: {weightPct}%</span>
           <span className={`source-badge ${metrics.affect.source}`}>
-            <MousePointer2 size={12} /> {sourceLabel}
+            {sourceLabel}
           </span>
+          <button
+            className={`icon-btn ${enabled ? 'active' : ''}`}
+            onClick={onToggle}
+            aria-pressed={enabled}
+          >
+            <MousePointer2 size={13} />
+            <span>{enabled ? t.sourceLive : t.enableMouse}</span>
+          </button>
         </div>
       </div>
 
