@@ -1,0 +1,41 @@
+name: QA & Security Gate (AWS Pre-Deploy)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  qa-and-security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (reproducible lockfile)
+        run: npm ci
+
+      - name: Security Audit (SCA - High/Critical vulnerabilities)
+        run: npm audit --audit-level=high
+
+      - name: TypeScript Strict Typecheck
+        run: npm run typecheck
+
+      - name: Static Analysis (ESLint + Security Rules)
+        run: npm run lint
+
+      - name: Unit, Metamorphic, Security & i18n Tests with Coverage Gate
+        run: npm run test:coverage
+
+      - name: Production Bundle Verification
+        run: npm run build

@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build & Coverage artifacts
+dist/
+dist-ssr/
+coverage/
+*.local
+*.tsbuildinfo
+
+# Environment & Secrets (never commit!)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs & OS files
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+.idea/
